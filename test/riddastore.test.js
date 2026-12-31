@@ -16,7 +16,16 @@ test("parses popular and newest listing routes", () => {
 test("skips informational pages and rejects other hosts", () => {
   assert.equal(parseListingUrl("/check-transaction"), null);
   assert.equal(parseListingUrl("/account-problem"), null);
+  assert.equal(parseListingUrl("/account"), null);
+  assert.equal(parseListingUrl("/account/"), null);
   assert.throws(() => parseListingUrl("https://example.com/"), /Host bukan/);
+});
+
+test("normalizes a direct account URL without duplicating the path", () => {
+  assert.deepEqual(parseListingUrl("/account/rf01"), {
+    directUrl: "https://www.riddastore.com/account/rf01"
+  });
+  assert.throws(() => parseListingUrl("/account/%"), /encoding URL/);
 });
 
 test("returns deduplicated product URLs and never returns image fields", async () => {

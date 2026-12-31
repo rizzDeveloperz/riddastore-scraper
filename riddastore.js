@@ -62,14 +62,21 @@ function normalizeInputUrl(input) {
 export function parseListingUrl(input) {
   const url = normalizeInputUrl(input);
 
-  if (url.pathname === "/account") {
-    const slug = url.pathname.split("/").filter(Boolean).at(-1);
-    return slug ? { directUrl: `${SITE_BASE}/account/${encodeURIComponent(slug)}` } : null;
+  if (url.pathname === "/account" || url.pathname === "/account/") {
+    return null;
   }
 
   if (url.pathname.startsWith("/account/")) {
-    const slug = url.pathname.slice("/account/".length).split("/")[0];
-    return slug ? { directUrl: `${SITE_BASE}/account/${encodeURIComponent(decodeURIComponent(slug))}` } : null;
+    const encodedSlug = url.pathname.slice("/account/".length).split("/")[0];
+    if (!encodedSlug) return null;
+
+    let slug;
+    try {
+      slug = decodeURIComponent(encodedSlug);
+    } catch {
+      throw new Error("Slug akun mengandung encoding URL yang tidak valid.");
+    }
+    return { directUrl: `${SITE_BASE}/account/${encodeURIComponent(slug)}` };
   }
 
   if (url.pathname === "/check-transaction" || url.pathname === "/account-problem") {
@@ -276,5 +283,8 @@ const invokedDirectly =
   process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (invokedDirectly) {
-  main();
+  main().catch((error) => {
+    console.error(JSON.stringify({ error: error?.message || String(error) }, null, 2));
+    process.exitCode = 1;
+  });
 }
