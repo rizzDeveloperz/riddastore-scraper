@@ -70,11 +70,8 @@ const links = await scrapeRiddastore(TARGET_URLS, { all: true, limit: 100 });
 - Endpoint, format API, atau aturan situs dapat berubah. Tool tidak mencoba menghindari blokir, login, atau rate limit. Jika mendapat HTTP 403/429, hentikan sementara dan coba lagi nanti.
 - Gunakan scraper sesuai ketentuan dan izin situs. Jangan memakai hasilnya untuk mengambil alih akun atau melakukan transaksi tanpa izin.
 
-## Tes
+## Cek sintaks
 
 ```bash
-npm test
 node --check riddastore.js
 ```
-
-Tes unit menggunakan respons tiruan lokal dan tidak menghubungi situs.

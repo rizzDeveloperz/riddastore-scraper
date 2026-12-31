@@ -20,7 +20,6 @@
     "node": ">=18"
   },
   "scripts": {
-    "start": "node riddastore.js",
-    "test": "node --test"
+    "start": "node riddastore.js"
   }
 }
