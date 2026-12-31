@@ -2,8 +2,6 @@
 
 CLI dan module ESM untuk mengambil **tautan akun/produk** dari halaman daftar RIDDASTORE. Output hanya URL akun; scraper tidak mengunduh gambar dan tidak mengembalikan data gambar.
 
-Pola CLI/module ESM mengikuti contoh repo scraper `mailnesia-scraper` milik [rizzDeveloperz](https://github.com/rizzDeveloperz/mailnesia-scraper).
-
 ## Syarat
 
 - Node.js 18 atau lebih baru (`fetch` bawaan Node.js).
@@ -15,7 +13,7 @@ Pola CLI/module ESM mengikuti contoh repo scraper `mailnesia-scraper` milik [riz
 node riddastore.js
 ```
 
-Tanpa opsi `--url`, CLI memproses 16 URL yang diminta, termasuk dua halaman informasi. Halaman `check-transaction` dan `account-problem` bukan daftar produk sehingga tidak menambahkan URL akun ke output. Hasil default berupa JSON array URL:
+Tanpa opsi `--url`, CLI memproses 16 URL bawaan, termasuk dua halaman informasi. Halaman `check-transaction` dan `account-problem` bukan daftar produk sehingga tidak menambahkan URL akun ke output. Hasil default berupa JSON array URL:
 
 ```json
 [
