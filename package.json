@@ -1,9 +1,9 @@
 {
   "name": "riddastore-scraper",
-  "version": "1.0.0",
-  "description": "CLI dan module ESM untuk mengambil tautan akun RIDDASTORE tanpa gambar",
+  "version": "2.0.0",
+  "description": "CLI dan module ESM untuk mengambil detail akun serta link WhatsApp RIDDASTORE tanpa gambar",
   "type": "module",
-  "author": "rizzDeveloperz",
+  "author": "FadiraHost",
   "license": "MIT",
   "repository": {
     "type": "git",
