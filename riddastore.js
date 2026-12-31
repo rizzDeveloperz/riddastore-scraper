@@ -78,8 +78,10 @@ function cleanText(value) {
     .replace(/^\s*[-+*]\s+/gm, "")
     .replace(/^\s*\d+[.)]\s+/gm, "")
     .replace(/^\s*>\s?/gm, "")
-    .replace(/(\*\*|__)(.*?)\1/g, "$2")
-    .replace(/(\*|_)(.*?)\1/g, "$2")
+    .replace(/(^|[^\w])\*\*(?=\S)([\s\S]*?\S)\*\*(?=$|[^\w])/g, "$1$2")
+    .replace(/(^|[^\w])__(?=\S)([\s\S]*?\S)__(?=$|[^\w])/g, "$1$2")
+    .replace(/(^|[^*])\*(?=\S)([^*\n]*?\S)\*(?!\*)/g, "$1$2")
+    .replace(/(^|[^\w])_(?=\S)([^_\n]*?\S)_(?!\w)/g, "$1$2")
     .replace(/~~(.*?)~~/g, "$1")
     .replace(/`([^`]*)`/g, "$1")
     .replace(/[\t\f\v ]+/g, " ")
@@ -106,7 +108,9 @@ function normalizeInputUrl(input) {
   if (!OFFICIAL_WEB_HOSTS.includes(url.hostname.toLowerCase())) {
     throw new Error(`Host bukan riddastore.com: ${url.hostname}`);
   }
-  if (url.protocol !== "https:" || url.port) throw new Error("URL harus menggunakan HTTPS pada port standar.");
+  if (url.protocol !== "https:" || url.port || url.username || url.password) {
+    throw new Error("URL harus menggunakan HTTPS pada port standar tanpa kredensial.");
+  }
   url.hostname = "www.riddastore.com";
   url.hash = "";
   url.username = "";
@@ -120,8 +124,12 @@ export function parseListingUrl(input) {
   if (url.pathname === "/account" || url.pathname === "/account/") return null;
 
   if (url.pathname.startsWith("/account/")) {
-    const encodedSlug = url.pathname.slice("/account/".length).split("/")[0];
-    if (!encodedSlug) return null;
+    const match = /^\/account\/([^/]+)\/?$/.exec(url.pathname);
+    if (!match) {
+      if (url.pathname === "/account/") return null;
+      throw new Error(`Path detail akun tidak valid: ${url.pathname}`);
+    }
+    const encodedSlug = match[1];
     let slug;
     try {
       slug = decodeURIComponent(encodedSlug);
@@ -176,7 +184,11 @@ function validatePayload(payload, context = "API RIDDASTORE") {
 function extractAccountLinks(payload) {
   const data = validatePayload(payload);
   if (!Array.isArray(data)) throw new Error("API RIDDASTORE: field data listing bukan array.");
-  return data.map((account) => accountUrlFromSlug(account?.slug)).filter(Boolean);
+  return data.map((account, index) => {
+    const url = accountUrlFromSlug(account?.slug);
+    if (!url) throw new Error(`API RIDDASTORE: slug akun pada indeks ${index} tidak valid.`);
+    return url;
+  });
 }
 
 function normalizeHttpUrl(input, base = SITE_BASE, allowedHosts = null) {
@@ -213,11 +225,14 @@ function normalizeContactUrl(input) {
   };
   if (url.hostname.toLowerCase().endsWith("wa.me")) {
     // WhatsApp canonical URLs use digits only; some sellers store "+62...".
-    const phone = decode(url.pathname.slice(1));
+    const rawPath = url.pathname.slice(1);
+    if (!rawPath || rawPath.includes("/")) return null;
+    const phone = decode(rawPath);
     if (phone === null || !/^\+?[\d\s().-]+$/.test(phone)) return null;
     const normalized = phone.replace(/\D/g, "");
     if (!/^\d{8,15}$/.test(normalized)) return null;
     url.pathname = `/${normalized}`;
+    url.search = "";
   } else if (url.hostname.toLowerCase().endsWith("api.whatsapp.com")) {
     const phone = url.searchParams.get("phone") || "";
     if (!/^\+?[\d\s().-]+$/.test(phone)) return null;
@@ -237,6 +252,9 @@ function extractButton(html, label) {
 }
 
 function formatPrice(value) {
+  if (!((typeof value === "number" && Number.isFinite(value)) || (typeof value === "string" && /^\d+$/.test(value.trim())))) {
+    throw new Error(`Harga akun tidak valid: ${value}`);
+  }
   const amount = Number(value);
   if (!Number.isSafeInteger(amount) || amount < 0) throw new Error(`Harga akun tidak valid: ${value}`);
   return {
@@ -357,8 +375,8 @@ async function fetchResponse(url, fetchImpl, allowedHosts, accept) {
     } catch {
       throw new Error(`URL redirect tidak valid untuk ${url}.`);
     }
-    if (finalUrl.protocol !== "https:" || !allowedHosts.includes(finalUrl.hostname.toLowerCase())) {
-      throw new Error(`Redirect keluar dari host resmi: ${response.url}`);
+    if (finalUrl.protocol !== "https:" || finalUrl.port || finalUrl.username || finalUrl.password || !allowedHosts.includes(finalUrl.hostname.toLowerCase())) {
+      throw new Error(`Redirect keluar dari host resmi atau tidak aman: ${response.url}`);
     }
   }
   const contentLength = Number(response.headers.get("content-length"));
@@ -430,7 +448,7 @@ function validateOptions({ all, limit, delayMs }) {
   if (!Number.isFinite(delayMs) || delayMs < 0) throw new Error("delayMs tidak boleh negatif.");
 }
 
-async function collectAccountLinks(urls, { all, limit, delayMs, fetchImpl }) {
+async function collectAccountLinks(urls, { all, limit, delayMs, fetchImpl, onRequest }) {
   validateOptions({ all, limit, delayMs });
   const inputs = Array.isArray(urls) ? urls : [urls];
   if (inputs.length === 0) throw new Error("Minimal satu URL harus diberikan.");
@@ -448,13 +466,16 @@ async function collectAccountLinks(urls, { all, limit, delayMs, fetchImpl }) {
   }
 
   let requestCount = 0;
+  onRequest = async () => {
+    if (requestCount > 0) await wait(delayMs);
+    requestCount += 1;
+  };
   for (const query of queries.values()) {
     let page = 1;
     let totalPages = 1;
     while (page <= totalPages) {
-      if (requestCount > 0) await wait(delayMs);
+      await onRequest();
       const payload = await fetchJson(buildAccountApiUrl(query, page, limit), fetchImpl);
-      requestCount += 1;
       const data = validatePayload(payload);
       if (!Array.isArray(data)) throw new Error("API listing: field data bukan array.");
       for (const link of extractAccountLinks(payload)) links.add(link);
@@ -472,13 +493,14 @@ async function collectAccountLinks(urls, { all, limit, delayMs, fetchImpl }) {
       page += 1;
     }
   }
-  return [...links];
+  return { links: [...links], onRequest };
 }
 
 /** Returns deduplicated account URLs only (compatible with version 1). */
 export async function scrapeRiddastore(urls = TARGET_URLS, options = {}) {
   const { all = false, limit = DEFAULT_LIMIT, delayMs = DEFAULT_DELAY_MS, fetchImpl = fetch } = options;
-  return collectAccountLinks(urls, { all, limit, delayMs, fetchImpl });
+  const { links } = await collectAccountLinks(urls, { all, limit, delayMs, fetchImpl });
+  return links;
 }
 
 /**
@@ -487,14 +509,14 @@ export async function scrapeRiddastore(urls = TARGET_URLS, options = {}) {
  */
 export async function scrapeRiddastoreDetails(urls = TARGET_URLS, options = {}) {
   const { all = false, limit = DEFAULT_LIMIT, delayMs = DEFAULT_DELAY_MS, fetchImpl = fetch } = options;
-  const links = await collectAccountLinks(urls, { all, limit, delayMs, fetchImpl });
+  const { links, onRequest } = await collectAccountLinks(urls, { all, limit, delayMs, fetchImpl });
   if (links.length === 0) throw new Error("Tidak ada akun yang dapat dibaca dari URL yang diberikan.");
   const accounts = [];
 
   for (let index = 0; index < links.length; index += 1) {
-    if (index > 0) await wait(delayMs);
+    await onRequest();
     const payload = await fetchJson(buildDetailApiUrl(links[index]), fetchImpl);
-    if (index > 0 || links.length > 1) await wait(delayMs);
+    await onRequest();
     const html = await fetchHtml(links[index], fetchImpl);
     accounts.push(validateAccountDetails(extractAccountDetails(payload, html, links[index])));
   }

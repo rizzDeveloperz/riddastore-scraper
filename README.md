@@ -141,8 +141,12 @@ const account = extractAccountDetails(apiPayload, detailHtml, accountUrl);
 - Listing dibaca melalui endpoint `/v1/account` dengan filter kategori, urutan terbaru/populer, dan pagination yang sama seperti frontend.
 - Detail dibaca melalui `/v1/account/<slug>` dan HTML `/account/<slug>` untuk mengambil URL tombol aktual.
 - Hanya field teks/angka/link yang disalin ke output. Field `images` dari API tidak disalin dan aset gambar tidak diminta.
-- URL input dibatasi ke HTTPS pada host RIDDASTORE; slug dan pagination divalidasi.
-- Redirect ke luar host resmi, content-type salah, respons di atas 5 MiB, encoding UTF-8 rusak, dan timeout 15 detik ditolak dengan error jelas.
+- URL input dibatasi ke HTTPS pada host RIDDASTORE tanpa kredensial/port tidak standar; path, slug, harga, dan pagination divalidasi.
+- Harga `null`, kosong, boolean, array, objek, negatif, atau desimal ditolak agar tidak berubah menjadi nilai yang salah.
+- Teks `snake_case` dipertahankan; hanya markup Markdown yang benar-benar membungkus teks yang dibersihkan.
+- Slug listing yang tidak valid menyebabkan error, tidak dibuang diam-diam.
+- Semua request listing/API/HTML berjalan berurutan dengan jeda, termasuk direct account.
+- Redirect ke luar host resmi atau ke URL tidak aman, content-type salah, respons di atas 5 MiB, encoding UTF-8 rusak, dan timeout 15 detik ditolak dengan error jelas.
 - Nama, game, harga, SKU, garansi, dan status wajib valid. Deskripsi boleh kosong hanya jika memang kosong di sumber.
 - Link tombol hanya menerima HTTPS WhatsApp resmi; URL gambar, JavaScript, host luar, dan nomor tidak valid ditolak.
 - Kegagalan parser/data tidak dikembalikan sebagai output kosong yang tampak sukses.
